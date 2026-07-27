@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+.npm-cache/
 
 # Environment
 .env
@@ -12,6 +13,10 @@ build/
 .next/
 out/
 coverage/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+frontend/.tsbuild/
 
 # Logs
 *.log

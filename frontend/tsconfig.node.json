@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    // 允许这个配置作为被引用的子项目参与 tsc -b 检查。
+    "composite": true,
+    // Node 侧临时编译输出目录；当前主要用于类型检查缓存。
+    "outDir": ".tsbuild/node",
+    // 保存 vite.config.ts 的增量检查缓存。
+    "tsBuildInfoFile": ".tsbuild/node.tsbuildinfo",
+    // 跳过第三方声明文件检查，减少依赖类型噪音。
+    "skipLibCheck": true,
+    // Vite 配置也使用 ES 模块写法。
+    "module": "ESNext",
+    // 按打包器规则解析 Vite 配置里的 import。
+    "moduleResolution": "Bundler",
+    // 允许默认导入写法兼容部分包。
+    "allowSyntheticDefaultImports": true,
+    // Vite 配置文件也开启严格类型检查。
+    "strict": true
+  },
+  // 这个配置只负责检查 Vite 配置文件，不检查 React 业务源码。
+  "include": ["vite.config.ts"]
+}

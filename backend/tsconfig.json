@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    // 编译输出使用 ES2022 语法，匹配现代 Node.js 能力。
+    "target": "ES2022",
+    // 告诉 TypeScript 可以使用 ES2022 标准库里的类型。
+    "lib": ["ES2022"],
+    // 按 Node 的 ESM/CommonJS 新规则编译模块，配合 package.json 的 type: module。
+    "module": "NodeNext",
+    // 按 Node 的真实解析规则寻找 import 的文件和包。
+    "moduleResolution": "NodeNext",
+    // 开启严格类型检查，后端代码尽量在编译期暴露问题。
+    "strict": true,
+    // 让 ESM 写法更容易兼容 CommonJS 包的默认导入。
+    "esModuleInterop": true,
+    // 跳过依赖包 .d.ts 的类型检查，减少第三方类型噪音。
+    "skipLibCheck": true,
+    // 强制文件名大小写一致，避免本地能跑但线上 Linux 找不到文件。
+    "forceConsistentCasingInFileNames": true,
+    // 编译后的 JS 输出到 dist，生产运行 node dist/server.js。
+    "outDir": "dist",
+    // src 是源码根目录，防止编译时把项目外文件混进 dist。
+    "rootDir": "src",
+    // 允许 import JSON 文件，后续读取配置或静态数据时会用到。
+    "resolveJsonModule": true,
+    // 引入 Node.js 全局类型，例如 process、NodeJS.Signals。
+    "types": ["node"]
+  },
+  // 只编译 src 下的 TypeScript 源码。
+  "include": ["src/**/*.ts"],
+  // 排除编译产物和依赖目录，避免重复编译或扫描过慢。
+  "exclude": ["dist", "node_modules"]
+}

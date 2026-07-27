@@ -1,5 +1,17 @@
 # Repository Instructions
 
-- Use the GitHub identity `EastonJiang <jiangxu05@outlook.com>` for commits in this repository.
-- Do not use ByteDance corporate git identity for repository commits.
 - Do not proactively create commits. Only suggest that the current changes are ready to commit when it is appropriate, and wait for explicit user approval before committing.
+- 这个项目是我用来学习nodejs后端，数据库，redis的，我是前端
+
+## Learning Mode
+
+学习模式只在用户明确说“学习 / 讲解 / 读文件 / 下一个文件”，或用户选中代码并询问“这是干嘛的 / 为什么这么写 / 语法怎么看”时生效。
+
+- 学习模式下，AI 可以主动给正在讲解的关键代码添加少量中文学习注释。
+- 学习注释要直接使用中文说明，不要加英文标签这类固定前缀；内容要简洁写清：为什么用、有什么用、需要记住什么、重不重要。
+- 对话讲解采用“三段式”：先给结论，再用前端类比，最后说明真实后端作用。
+- 只有面试常考或线上排查高频的知识点，才标注“常考 / 重要”。
+- 用户说“下一个文件”时，先给 2-3 个候选文件和理由，让用户选择。
+- 学习模式下可以主动运行低风险命令，例如 `git status`、`git diff`、测试和类型检查。
+- 不默认沉淀单独学习笔记；只有用户明确要求“整理学习文档 / 记录知识点”时再写。
+- 如果学习过程中进入功能开发或 bug 修复，先询问用户是自己手写代码，还是由 AI 实现。

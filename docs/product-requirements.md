@@ -1,9 +1,5 @@
 # 产品需求文档：LearnTrail
 
-> Source: https://bytedance.larkoffice.com/docx/I2xpdTqO8oRlzfxHBjpcelZonYc
->
-> Synced on: 2026-07-24
-
 LearnTrail 是一个「个人学习路线 + 多人自习室」的轻社区应用。每个人维护自己的学习路线图与进度，所有人可互相围观、点赞、评论，优质路线可被设为参考路线并进入分类热门榜。
 
 核心目标是用一个自己每天都会用的真实产品串通后端全链路。成功标准是后端链路打通、互动性强、自己和朋友愿意长期使用。

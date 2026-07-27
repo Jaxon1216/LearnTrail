@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    // 前端输出面向现代浏览器，ES2020 已覆盖当前项目需要的语法能力。
+    "target": "ES2020",
+    // 使用标准 class fields 语义，保持和现代 JS 运行时一致。
+    "useDefineForClassFields": true,
+    // 前端需要 DOM 类型，否则 document、HTMLElement、fetch 等浏览器 API 没有类型。
+    "lib": ["DOM", "DOM.Iterable", "ES2020"],
+    // 只允许 TS/TSX 源码进入类型检查，避免混入普通 JS。
+    "allowJs": false,
+    // 跳过第三方声明文件检查，减少依赖类型噪音。
+    "skipLibCheck": true,
+    // 让 ESM 写法更容易兼容 CommonJS 包的默认导入。
+    "esModuleInterop": true,
+    // 允许从没有默认导出的模块里使用默认导入写法，适配部分生态包。
+    "allowSyntheticDefaultImports": true,
+    // 开启严格类型检查，前端组件和状态类型更早暴露问题。
+    "strict": true,
+    // 强制 import 路径大小写一致，避免部署到 Linux 后路径找不到。
+    "forceConsistentCasingInFileNames": true,
+    // 前端源码交给 Vite/Rollup 处理模块，TypeScript 这里只按 ES 模块理解。
+    "module": "ESNext",
+    // 按打包器规则解析 import，适合 Vite 这类现代前端工具。
+    "moduleResolution": "Bundler",
+    // 允许 import JSON 文件。
+    "resolveJsonModule": true,
+    // 保证每个文件能被独立转换，适配 Vite/esbuild 的编译方式。
+    "isolatedModules": true,
+    // 保存增量类型检查缓存，加快后续检查速度。
+    "tsBuildInfoFile": ".tsbuild/app.tsbuildinfo",
+    // 前端构建由 Vite 输出文件，tsc 这里只做类型检查，不生成 JS。
+    "noEmit": true,
+    // 使用 React 17+ 的新 JSX 转换，不需要每个 TSX 文件都手动 import React。
+    "jsx": "react-jsx"
+  },
+  // 只检查前端业务源码。
+  "include": ["src"],
+  // 引用 Node 侧配置，用来检查 vite.config.ts。
+  "references": [{ "path": "./tsconfig.node.json" }]
+}

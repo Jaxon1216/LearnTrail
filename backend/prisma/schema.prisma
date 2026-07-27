@@ -1,0 +1,198 @@
+// generator 定义生成 Prisma Client，业务代码后续用它类型安全地读写数据库。
+generator client {
+  provider = "prisma-client-js"
+}
+
+// datasource 定义真实数据库类型和连接地址；DATABASE_URL 来自 .env。
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// model 会映射成数据库表；User 是用户主表，其他学习数据大多归属于用户。
+model User {
+  // 记住：@id 是主键，@default(cuid()) 表示自动生成字符串 id。
+  id           String      @id @default(cuid())
+  // 记住：@unique 是唯一约束，保证同一个邮箱不能注册两次。
+  email        String      @unique
+  password     String
+  name         String
+  // 记住：字段后面的 ? 表示可为空。
+  education    String?
+  bio          String?
+  contactType  String?
+  contactValue String?
+  // 记住：类型后面的 [] 表示一对多关系，一个用户可以有多个目标、路线等。
+  goals        MacroGoal[]
+  routes       Route[]
+  references   RouteReference[]
+  likes        Like[]
+  comments     Comment[]
+  resources    Resource[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+// MacroGoal 是用户顶部展示的长期目标，和 User 是多对一关系。
+model MacroGoal {
+  id         String   @id @default(cuid())
+  // userId 是外键字段，用来记录这条目标属于哪个用户。
+  userId     String
+  title      String
+  orderIndex Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  // 常考/重要：@relation 定义外键关系；onDelete: Cascade 表示用户删除后目标一起删除。
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // 索引用来加速“查某个用户的目标并按顺序展示”。
+  @@index([userId, orderIndex])
+}
+
+// Route 是学习路线主表，后续节点、点赞、评论、资源都会围绕路线展开。
+model Route {
+  id          String           @id @default(cuid())
+  userId      String
+  name        String
+  category    RouteCategory
+  orderIndex  Int              @default(0)
+  likeCount   Int              @default(0)
+  viewCount   Int              @default(0)
+  nodes       RouteNode[]
+  references  RouteReference[]
+  likes       Like[]
+  comments    Comment[]
+  resources   Resource[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // userId + orderIndex 支持读取用户自己的路线列表并保持自定义排序。
+  @@index([userId, orderIndex])
+  // category + likeCount 支持分类热门榜的数据库兜底查询。
+  @@index([category, likeCount])
+}
+
+// RouteNode 是路线下的具体学习/项目节点，用 completed 计算完成率。
+model RouteNode {
+  id         String       @id @default(cuid())
+  routeId    String
+  title      String
+  tag        RouteNodeTag
+  deadline   DateTime?
+  completed  Boolean      @default(false)
+  orderIndex Int          @default(0)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  route      Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  // 读取某条路线的节点时，需要按 orderIndex 排序。
+  @@index([routeId, orderIndex])
+  // routeId + completed 支持快速统计某条路线的完成情况。
+  @@index([routeId, completed])
+}
+
+model RouteReference {
+  id        String   @id @default(cuid())
+  userId    String
+  routeId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  route     Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  // 常考/重要：联合唯一约束，保证同一用户不会重复参考同一条路线。
+  @@unique([userId, routeId])
+  @@index([userId, createdAt])
+  @@index([routeId])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  userId    String
+  routeId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  route     Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  // 常考/重要：联合唯一约束，保证每个用户对每条路线最多点赞一次。
+  @@unique([userId, routeId])
+  @@index([routeId])
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  userId    String
+  routeId   String
+  content   String    @db.Text
+  parentId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  route     Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  // 常考/重要：自关联关系，用 parentId 表示评论回复评论。
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies   Comment[] @relation("CommentReplies")
+
+  @@index([routeId, createdAt])
+  @@index([parentId])
+}
+
+model Resource {
+  id          String       @id @default(cuid())
+  userId      String
+  routeId     String?
+  name        String
+  value       String
+  type        ResourceType
+  previewJson Json?
+  orderIndex  Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // 记住：Route? 和 routeId? 表示资源可以挂在路线下，也可以只是用户全局资源。
+  route       Route?       @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, orderIndex])
+  @@index([routeId, orderIndex])
+  @@index([type])
+}
+
+model Visit {
+  id         String          @id @default(cuid())
+  targetType VisitTargetType
+  targetId   String?
+  visitorId  String?
+  ip         String?
+  createdAt  DateTime        @default(now())
+
+  @@index([targetType, targetId, createdAt])
+  @@index([visitorId, createdAt])
+}
+
+// enum 把字段限制在固定取值内，避免数据库里出现随意字符串。
+enum RouteCategory {
+  frontend
+  backend
+  english
+  network
+  other
+}
+
+enum RouteNodeTag {
+  study
+  project
+}
+
+enum ResourceType {
+  github
+  book
+  blogger
+  course
+  link
+}
+
+enum VisitTargetType {
+  route
+  user
+  home
+}
