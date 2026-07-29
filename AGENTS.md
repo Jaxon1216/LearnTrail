@@ -3,6 +3,11 @@
 - Do not proactively create commits. Only suggest that the current changes are ready to commit when it is appropriate, and wait for explicit user approval before committing.
 - 这个项目是我用来学习nodejs后端，数据库，redis的，我是前端
 
+## Dependency / NPM Registry
+
+- 项目根目录使用 `.npmrc` 固定 npm 源，避免被本机用户级 `~/.npmrc` 覆盖。新增或更新依赖时，优先在项目根目录执行 `npm install`，或用 `npm install -w backend <pkg>` / `npm install -w frontend <pkg>` 指定 workspace。
+- `package-lock.json` 等 lockfile 必须使用公网源。
+
 ## Learning Mode
 
 学习模式只在用户明确说“学习 / 讲解 / 读文件 / 下一个文件”，或用户选中代码并询问“这是干嘛的 / 为什么这么写 / 语法怎么看”时生效。
