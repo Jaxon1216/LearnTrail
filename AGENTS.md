@@ -8,6 +8,11 @@
 - 项目根目录使用 `.npmrc` 固定 npm 源，避免被本机用户级 `~/.npmrc` 覆盖。新增或更新依赖时，优先在项目根目录执行 `npm install`，或用 `npm install -w backend <pkg>` / `npm install -w frontend <pkg>` 指定 workspace。
 - `package-lock.json` 等 lockfile 必须使用公网源。
 
+## Documentation Maintenance
+
+- 部署、Docker、Nginx、PM2、域名、HTTPS、环境变量、CI/CD 相关关键变更，要同步更新 `docs/deployment-guide.md`。
+- 阶段性关键变更要记录到 `docs/change-log.md`，按“本地开发线”和“服务器部署线”归档；只记录影响后续开发、部署、排查的重要事项，不记录每个临时命令。
+
 ## Learning Mode
 
 学习模式只在用户明确说“学习 / 讲解 / 读文件 / 下一个文件”，或用户选中代码并询问“这是干嘛的 / 为什么这么写 / 语法怎么看”时生效。

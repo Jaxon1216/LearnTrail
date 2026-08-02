@@ -12,7 +12,7 @@
 | 缓存 / 状态 | Redis | 热门榜 ZSET、点赞计数、限流、结果缓存。 |
 | 消息队列 | BullMQ | 第三阶段接入，用于 PV 落库、排行榜定时重算和链接预渲染。 |
 | 鉴权 | 自写 JWT + bcrypt + HttpOnly Cookie | 亲手实现注册登录、密码 hash、JWT 签发和校验，同时避免前端直接持有 token。 |
-| 部署 | Docker Compose + Nginx | 单台阿里云 ECS，Nginx 托管前端并反代 `/api`。 |
+| 部署 | Docker Compose / PM2 / Nginx | 单台阿里云 ECS。当前 M1 阶段 Docker Compose 托管 PostgreSQL 和 Redis，PM2 托管 Node API，Nginx 托管前端并反代 `/api`；后续再补 API Dockerfile。 |
 
 ## 2. 架构
 
@@ -21,7 +21,7 @@
 ```mermaid
 flowchart TD
   FE[前端 Web 单页应用]
-  subgraph SERVER[阿里云 ECS · 单机 Docker Compose]
+  subgraph SERVER[阿里云 ECS · 单机部署]
     NGINX[Nginx<br>托管前端静态资源 · 反代 /api · HTTPS]
     API[Express API 层<br>鉴权 / 路线 / 点赞 / 评论 / 埋点]
     WK[Worker 进程<br>PV 落库 · 链接抓取 · 排行榜重算]
@@ -188,12 +188,22 @@ backend/
 
 目标服务器为阿里云 ECS，Ubuntu 22.04，2 核 4G，公网 IP。前后端同机，复用已有域名。
 
+M1 阶段先采用过渡方案跑通部署链路：
+
+- Docker Compose 只托管 PostgreSQL 和 Redis。
+- Node API 由 PM2 在宿主机托管，进程名为 `learntrail-api`。
+- 前端 `npm run build` 后生成 `frontend/dist`，由宿主机 Nginx 托管。
+- Nginx 同时把 `/api` 反向代理到 `http://127.0.0.1:3000/api`。
+- 域名使用 A 记录指向 ECS 公网 IP，HTTPS 后续使用 Certbot 接入。
+
 1. SSH 登录服务器，安装 Docker 和 Docker Compose。
 2. 使用 `docker-compose.yml` 拉起 PostgreSQL 和 Redis。
-3. 后端通过 Docker Compose 构建并启动。
+3. M1 当前后端通过 PM2 启动；后续规范化阶段再补 `backend/Dockerfile` 并改为 Docker Compose 启动 API。
 4. 前端 build 出静态资源，交同机 Nginx 托管。
 5. Nginx 同时反代后端 `/api`，同源部署，天然免 CORS。
 6. 配置域名和 HTTPS。
+
+后续 API 容器化时，需要新增 `backend/Dockerfile`，并在 Compose 中增加 `api` 服务。容器内访问 PostgreSQL 时，`DATABASE_URL` 的主机名应使用 Compose 服务名 `postgres`，不能使用 `localhost`。
 
 安全红线：
 
