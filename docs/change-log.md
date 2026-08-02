@@ -34,6 +34,21 @@ npm test --workspace backend
 npm run build
 ```
 
+### M2 用户系统与迁移正规化
+
+- 数据库从 `db:push` 模式切换为正规 Prisma 迁移：生成首份迁移 `init`（`backend/prisma/migrations/`），保留迁移历史，线上用 `npm run db:deploy`（`prisma migrate deploy`）。
+- 新增基础设施：`lib/prisma.ts`（PrismaClient 单例，防热重载连接泄漏）、`lib/httpError.ts`（业务错误类型）、`middleware/error.ts`（统一错误处理，识别 zod / HttpError / 未知错误）、`lib/asyncHandler.ts`（兜住 async 路由抛错）。
+- 实现自写鉴权：bcrypt 密码 hash（`lib/` + `services/auth.ts`）、JWT 签发校验（`lib/jwt.ts`）、HttpOnly Cookie 登录态（`lib/cookie.ts`）、`requireAuth` 中间件（`middleware/auth.ts`）。
+- 新增接口：`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/me`。
+- 新增 `backend/src/auth.test.ts` 覆盖注册 / 登录 / /me / 登出全链路，8 个用例通过。
+- 登录态验证命令：
+
+```bash
+npm run db:migrate        # 本地生成/应用迁移
+npm run typecheck
+npm test --workspace backend
+```
+
 ## 服务器部署线
 
 ### M1 ECS 基础部署

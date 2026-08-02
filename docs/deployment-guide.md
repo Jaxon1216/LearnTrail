@@ -76,12 +76,13 @@ cd /opt/learntrail
 git pull
 npm ci --include=dev
 npm run db:generate
-npm run db:validate
-npm run db:push
+npm run db:deploy
 npm run build
 pm2 restart learntrail-api
 systemctl reload nginx
 ```
+
+> M2 起数据库改用正规 Prisma 迁移：本地用 `npm run db:migrate` 生成迁移文件并提交 Git，线上用 `npm run db:deploy`（`prisma migrate deploy`）只应用已提交的迁移，不再用 `db:push` 直接改线上库。
 
 首次启动 API：
 

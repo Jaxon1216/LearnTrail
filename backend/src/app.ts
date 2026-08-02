@@ -4,7 +4,10 @@ import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { logger } from "./lib/logger.js";
+import { errorHandler } from "./middleware/error.js";
+import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
+import { meRouter } from "./routes/me.js";
 
 export function createApp() {
   // Express app 是后端请求处理管线的实例；中间件和路由都会按注册顺序挂到它上面。
@@ -33,11 +36,19 @@ export function createApp() {
   });
   // use 可以挂中间件，也可以把一组子路由挂到固定前缀；这里最终匹配 GET /api/health。
   app.use("/api/health", healthRouter);
+  // 鉴权相关：注册 / 登录 / 登出。
+  app.use("/api/auth", authRouter);
+  // 当前登录用户信息，路由内部用 requireAuth 守卫。
+  app.use("/api/me", meRouter);
 
   // 兜底 404 要放在所有正常路由之后；前面都没匹配到，才说明接口不存在。
   app.use((_req, res) => {
     res.status(404).json({ error: "not_found" });
   });
+
+  // 常考/重要：错误处理中间件必须放在所有路由“之后”注册，
+  // 这样前面任意路由 throw / next(err) 的错误才会冒泡到这里统一处理。
+  app.use(errorHandler);
 
   return app;
 }
