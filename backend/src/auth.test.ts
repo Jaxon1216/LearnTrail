@@ -67,12 +67,20 @@ describe("M2 用户系统", () => {
     expect(meRes.body.user.email).toBe(testEmail);
   });
 
-  it("密码错误登录返回 401 且错误码统一", async () => {
+  it("密码错误登录返回 401 且提示邮箱或密码错误", async () => {
     const res = await request(app)
       .post("/api/auth/login")
       .send({ email: testEmail, password: "wrong-password" });
     expect(res.status).toBe(401);
     expect(res.body.code).toBe("invalid_credentials");
+  });
+
+  it("未注册邮箱登录返回 404 且提示未注册", async () => {
+    const res = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "not-registered@example.com", password: "whatever123" });
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe("email_not_registered");
   });
 
   it("未带 Cookie 访问 /api/me 返回 401", async () => {

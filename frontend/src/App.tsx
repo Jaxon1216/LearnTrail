@@ -1,5 +1,7 @@
 import { Activity, BookOpenCheck, Route, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useAuth } from "./auth/AuthContext.js";
+import { AuthModal } from "./components/AuthModal.js";
 
 type HealthState =
   | { status: "checking" }
@@ -17,6 +19,8 @@ const goals = ["暑期项目上线", "后端链路打通", "每周 5 次学习�
 export function App() {
   // health 用来展示前端是否能连通后端 API。
   const [health, setHealth] = useState<HealthState>({ status: "checking" });
+  // 控制登录/注册弹窗的显示。
+  const [authOpen, setAuthOpen] = useState(false);
 
   useEffect(() => {
     // 防止组件卸载后异步请求回来还继续 setState。
@@ -56,7 +60,10 @@ export function App() {
               我的学习路线
             </h1>
           </div>
-          <HealthBadge health={health} />
+          <div className="flex items-center gap-3">
+            <UserArea onOpenAuth={() => setAuthOpen(true)} />
+            <HealthBadge health={health} />
+          </div>
         </header>
 
         <section className="grid gap-4 md:grid-cols-[1.6fr_1fr]">
@@ -122,6 +129,9 @@ export function App() {
           </aside>
         </section>
       </div>
+
+      {/* 弹窗按需渲染：只有 authOpen 为 true 才挂载，关闭即卸载。 */}
+      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
     </main>
   );
 }
@@ -147,6 +157,43 @@ function HealthBadge({ health }: { health: HealthState }) {
         aria-hidden="true"
       />
       <span>{label}</span>
+    </div>
+  );
+}
+
+// 用户区：根据登录态展示不同内容。
+function UserArea({ onOpenAuth }: { onOpenAuth: () => void }) {
+  const { user, loading, logout } = useAuth();
+
+  // 正在恢复登录态时先占位，避免首屏闪现“登录”按钮又跳成用户名。
+  if (loading) {
+    return <span className="text-sm text-black/40">…</span>;
+  }
+
+  // 未登录：显示登录/注册入口。
+  if (!user) {
+    return (
+      <button
+        type="button"
+        onClick={onOpenAuth}
+        className="rounded-md bg-meadow px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
+      >
+        登录 / 注册
+      </button>
+    );
+  }
+
+  // 已登录：显示昵称 + 登出。
+  return (
+    <div className="inline-flex items-center gap-3 rounded-md border border-black/10 bg-white px-3 py-2 text-sm shadow-sm">
+      <span className="font-medium">{user.name}</span>
+      <button
+        type="button"
+        onClick={() => void logout()}
+        className="text-black/45 hover:text-clay"
+      >
+        登出
+      </button>
     </div>
   );
 }

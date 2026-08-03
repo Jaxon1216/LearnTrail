@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma.js";
-import { conflict, unauthorized } from "../lib/httpError.js";
+import { conflict, notFound, unauthorized } from "../lib/httpError.js";
 import { signToken } from "../lib/jwt.js";
 import type { LoginInput, RegisterInput } from "../validators/auth.js";
 
@@ -70,14 +70,17 @@ export async function login(
     where: { email: input.email }
   });
 
-  // 常考/重要：用户不存在 和 密码错误 要返回“同一种”错误。
-  // 如果分开提示，攻击者能通过报错差异枚举出哪些邮箱已注册。
+  // 产品决策：本项目是小圈子自习室，选“重体验”而非“防枚举”。
+  // 已知取舍：区分“未注册/密码错”会暴露邮箱是否注册过（枚举风险），
+  // 但对小圈子可接受。公开大站要防枚举时，应把下面两个分支统一成一句模糊提示。
+  // 邮箱查不到 -> 明确提示未注册，引导用户去注册。
   if (!user) {
-    throw unauthorized("邮箱或密码错误", "invalid_credentials");
+    throw notFound("该邮箱未注册，请先注册", "email_not_registered");
   }
 
   // bcrypt.compare 会从存储的 hash 里解析出 salt，重新 hash 明文再比对，返回布尔值。
   const passwordOk = await bcrypt.compare(input.password, user.password);
+  // 邮箱存在但密码不对 -> 提示“邮箱或密码错误”，不单独暴露是密码错。
   if (!passwordOk) {
     throw unauthorized("邮箱或密码错误", "invalid_credentials");
   }
