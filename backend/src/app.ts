@@ -6,8 +6,10 @@ import { pinoHttp } from "pino-http";
 import { logger } from "./lib/logger.js";
 import { errorHandler } from "./middleware/error.js";
 import { authRouter } from "./routes/auth.js";
+import { goalsRouter } from "./routes/goals.js";
 import { healthRouter } from "./routes/health.js";
 import { meRouter } from "./routes/me.js";
+import { routesRouter } from "./routes/routes.js";
 
 export function createApp() {
   // Express app 是后端请求处理管线的实例；中间件和路由都会按注册顺序挂到它上面。
@@ -40,6 +42,10 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   // 当前登录用户信息，路由内部用 requireAuth 守卫。
   app.use("/api/me", meRouter);
+  // 宏观目标 CRUD + 排序。
+  app.use("/api/goals", goalsRouter);
+  // 学习路线 + 节点 CRUD + 排序 + 完成率。
+  app.use("/api/routes", routesRouter);
 
   // 兜底 404 要放在所有正常路由之后；前面都没匹配到，才说明接口不存在。
   app.use((_req, res) => {

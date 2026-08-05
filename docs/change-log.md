@@ -49,6 +49,18 @@ npm run typecheck
 npm test --workspace backend
 ```
 
+### M3 学习路线（后端）
+
+- 新增归属校验通用工具 `lib/ownership.ts`（`assertGoalOwner` / `assertRouteOwner` / `assertRouteExists` / `assertNodeInRoute`），统一“人人可看、只能改自己的”规则：查不到抛 404，非本人抛 403。
+- 个人信息卡：`PUT /api/me/profile`，联系方式类型用 zod enum 收敛，类型与内容需同时填写（refine 联合校验）。
+- 宏观目标：`GET/POST/PUT/DELETE /api/goals` + `PUT /api/goals/reorder`，业务约束“每人最多 5 个”，超限返回 409 `goal_limit_exceeded`。
+- 学习路线：`GET/POST/GET :id/PUT/DELETE /api/routes` + `PUT /api/routes/reorder`，`category` 用 `z.nativeEnum(RouteCategory)`。详情接口“人人可看”，只校验存在不校验归属（为 M4 他人空间留口子）。
+- 路线节点：`POST/PUT/DELETE /api/routes/:id/nodes/:nodeId` + `PATCH .../complete` + `PUT .../reorder`，用 `mergeParams` 子路由挂载；节点归属通过父路线判断。
+- 完成率：`computeCompletionRate` 精确两位小数、`total=0` 特判返回 0；列表接口用 `groupBy` 聚合避免 N+1，详情接口内存计算。
+- reorder 统一约定：前端传 `orderedIds` 全量数组，后端做一致性校验（顺带完成归属校验）+ `$transaction` 批量重写 `orderIndex`。
+- 关键坑：`/reorder` 路由必须注册在 `/:id`、`/:goalId`、`/:nodeId` 之前，否则被动态参数吞掉。
+- 新增测试 `goals.test.ts` / `routes.test.ts` / `profile.test.ts`，含归属校验、限额、reorder、完成率精度等，累计 25 个用例通过。
+
 ## 服务器部署线
 
 ### M1 ECS 基础部署
