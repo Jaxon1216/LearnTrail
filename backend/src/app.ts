@@ -10,6 +10,7 @@ import { goalsRouter } from "./routes/goals.js";
 import { healthRouter } from "./routes/health.js";
 import { meRouter } from "./routes/me.js";
 import { routesRouter } from "./routes/routes.js";
+import { usersRouter } from "./routes/users.js";
 
 export function createApp() {
   // Express app 是后端请求处理管线的实例；中间件和路由都会按注册顺序挂到它上面。
@@ -46,6 +47,8 @@ export function createApp() {
   app.use("/api/goals", goalsRouter);
   // 学习路线 + 节点 CRUD + 排序 + 完成率。
   app.use("/api/routes", routesRouter);
+  // 自习室：用户列表 + 查看他人空间（只读互看）。
+  app.use("/api/users", usersRouter);
 
   // 兜底 404 要放在所有正常路由之后；前面都没匹配到，才说明接口不存在。
   app.use((_req, res) => {

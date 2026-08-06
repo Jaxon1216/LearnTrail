@@ -1,10 +1,11 @@
 import { Activity, UserCog } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "./auth/AuthContext.js";
 import { AuthModal } from "./components/AuthModal.js";
 import { GoalsCard } from "./components/GoalsCard.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { RoutesPanel } from "./components/RoutesPanel.js";
+import { StudyRoom } from "./components/StudyRoom.js";
 import * as api from "./lib/api.js";
 import type { Goal, RouteListItem } from "./lib/api.js";
 
@@ -13,11 +14,16 @@ type HealthState =
   | { status: "online"; service: string }
   | { status: "offline" };
 
+// 主视图两个 Tab：我的路线 / 自习室。
+type Tab = "mine" | "room";
+
 export function App() {
   const { user, loading } = useAuth();
   const [health, setHealth] = useState<HealthState>({ status: "checking" });
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  // 当前主视图 Tab：默认看自己的路线。
+  const [tab, setTab] = useState<Tab>("mine");
 
   // 我的真实数据：目标 + 路线（含完成率）。
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -104,14 +110,31 @@ export function App() {
             </button>
           </div>
         ) : (
-          // 主内容区：默认单列（手机竖排），md≥768px 起两栏
-          // grid-cols-[1.6fr_1fr] 自定义两列宽度比 = 左栏(路线) : 右栏(目标) = 1.6 : 1
-          <section className="grid gap-4 md:grid-cols-[1.6fr_1fr]">
-            <RoutesPanel routes={routes} onChanged={reload} />
-            <aside className="grid content-start gap-4">
-              <GoalsCard goals={goals} onChanged={reload} />
-            </aside>
-          </section>
+          <>
+            {/* Tab 切换栏：我的路线 / 自习室
+                inline-flex 让两个按钮并排 | gap-1 间距 | rounded-md bg-black/5 p-1 做成“胶囊分段控件”外框 */}
+            <div className="inline-flex gap-1 rounded-md bg-black/5 p-1">
+              <TabButton active={tab === "mine"} onClick={() => setTab("mine")}>
+                我的路线
+              </TabButton>
+              <TabButton active={tab === "room"} onClick={() => setTab("room")}>
+                自习室
+              </TabButton>
+            </div>
+
+            {tab === "mine" ? (
+              // 主内容区：默认单列（手机竖排），md≥768px 起两栏
+              // grid-cols-[1.6fr_1fr] 自定义两列宽度比 = 左栏(路线) : 右栏(目标) = 1.6 : 1
+              <section className="grid gap-4 md:grid-cols-[1.6fr_1fr]">
+                <RoutesPanel routes={routes} onChanged={reload} />
+                <aside className="grid content-start gap-4">
+                  <GoalsCard goals={goals} onChanged={reload} />
+                </aside>
+              </section>
+            ) : (
+              <StudyRoom currentUserId={user.id} />
+            )}
+          </>
         )}
       </div>
 
@@ -124,6 +147,31 @@ export function App() {
         />
       )}
     </main>
+  );
+}
+
+function TabButton({
+  active,
+  onClick,
+  children
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  // 选中态：白底 + 投影凸起；未选中：透明 + 灰字，悬停变深。
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={
+        active
+          ? "rounded px-4 py-1.5 text-sm font-medium bg-white shadow-sm"
+          : "rounded px-4 py-1.5 text-sm font-medium text-black/50 hover:text-black/80"
+      }
+    >
+      {children}
+    </button>
   );
 }
 

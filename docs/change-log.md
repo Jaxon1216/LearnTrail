@@ -69,6 +69,17 @@ npm test --workspace backend
 - 浏览器端到端实测通过：注册 → 建目标 → 建路线 → 加节点 → 勾选完成（0/1→1/1、完成率联动）→ 刷新数据持久。
 - 本次前端未做拖拽排序（reorder 接口后端已就绪，前端后续可加）。
 
+### M4 自习室互看
+
+- 后端新增只读接口：`GET /api/users`（自习室列表）、`GET /api/users/:id`（他人空间），均需登录。落地“人人可看”的最后一块——任何登录用户都能围观别人的路线与完成率。
+- 隐私处理：对外一律用 `PublicUser`（`services/users.ts`），只暴露用户主动填写的公开信息（姓名 / 学历 / 简介 / 联系方式），刻意剔除登录用 `email` 和 `password`。
+- 自习室列表的总体完成率用“固定 3 次查询 + 内存聚合”算，避免按用户循环查库的 N+1：①查全部用户公开资料 → ②查全部路线的 `id + userId`（建 `routeId→userId` 映射）→ ③一次 `groupBy` 聚合 `routeId × completed` 的节点数，再在内存里汇总到人头。往返次数与用户 / 路线数量无关。
+- 他人空间复用 M3 的 `listGoals` / `listRoutes`（它们只按 `userId` 过滤，天然支持看别人），用 `Promise.all` 并发拉目标 + 路线。
+- 新增测试 `users.test.ts`：未登录 401、列表带总体完成率且不含 email、B 看 A 空间、用户不存在 404、非法 id 400，累计后端 30 个用例通过。
+- 前端：`lib/api.ts` 扩展 `PublicUser` / `StudyRoomItem` / `UserSpace` 类型与 `listUsers` / `getUserSpace`；新增 `StudyRoom`（用户卡片网格 + 总体完成率，标记“我”）、`UserSpaceModal`（只读弹窗：信息卡 + 目标标签 + 路线，展开路线看只读节点，用小圆点区分完成态而非 checkbox）。`App.tsx` 加“我的路线 / 自习室”Tab 切换。
+- 浏览器端到端实测通过：注册 Alice 造路线 + 节点（完成率 50%）→ 注册 Bob → 自习室看到两人及完成率 → 点开 Alice 空间 → 展开路线看到只读节点（完成态带删除线、无 checkbox / 删除按钮）。
+- 至此第一阶段 MVP（M0–M4）全部完成：注册登录 → 建路线 → 加节点 → 标完成 → 进自习室看别人进度，最小闭环打通。
+
 ## 服务器部署线
 
 ### M1 ECS 基础部署

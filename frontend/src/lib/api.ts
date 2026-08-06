@@ -237,3 +237,41 @@ export function deleteNode(
     method: "DELETE"
   });
 }
+
+// ========== M4：自习室 / 他人空间 ==========
+
+// 对外公开的用户资料（后端刻意剔除了 email/password，见 services/users.ts 的 PublicUser）。
+export interface PublicUser {
+  id: string;
+  name: string;
+  education: string | null;
+  bio: string | null;
+  contactType: string | null;
+  contactValue: string | null;
+  createdAt: string;
+}
+
+// 自习室列表项：公开资料 + 总体学习统计。
+export interface StudyRoomItem extends PublicUser {
+  routeCount: number;
+  totalNodes: number;
+  completedNodes: number;
+  completionRate: number;
+}
+
+// 他人空间：公开资料 + 目标 + 路线（各带完成率）。节点在展开路线详情时再拉。
+export interface UserSpace {
+  user: PublicUser;
+  goals: Goal[];
+  routes: RouteListItem[];
+}
+
+// 自习室：所有用户 + 各自总体完成率。
+export function listUsers(): Promise<{ users: StudyRoomItem[] }> {
+  return apiFetch("/api/users");
+}
+
+// 查看某个用户的空间。
+export function getUserSpace(userId: string): Promise<UserSpace> {
+  return apiFetch(`/api/users/${userId}`);
+}
