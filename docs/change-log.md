@@ -61,6 +61,14 @@ npm test --workspace backend
 - 关键坑：`/reorder` 路由必须注册在 `/:id`、`/:goalId`、`/:nodeId` 之前，否则被动态参数吞掉。
 - 新增测试 `goals.test.ts` / `routes.test.ts` / `profile.test.ts`，含归属校验、限额、reorder、完成率精度等，累计 25 个用例通过。
 
+### M3 学习路线（前端）
+
+- `lib/api.ts` 扩展 goals/routes/nodes/profile 的请求方法与类型（`Goal` / `RouteListItem` / `RouteDetail` / `RouteNode` / `ProfileUser`），复用现有 `apiFetch`（带 `credentials: include`、统一解析后端错误为 `ApiError`）。
+- 新增组件：`GoalsCard`（宏观目标增删，满 5 个隐藏输入）、`RoutesPanel`（路线增删 + 完成率进度条 + 展开加载详情）、`NodesList`（节点增删 + 勾选完成切换）、`ProfileModal`（个人信息卡编辑）。
+- `App.tsx` 顶掉写死的假数据：未登录显示引导登录页，已登录用 `Promise.all` 拉取目标+路线并组装面板；任何增删改后回调 `reload` 刷新，完成率随节点变更实时联动。
+- 浏览器端到端实测通过：注册 → 建目标 → 建路线 → 加节点 → 勾选完成（0/1→1/1、完成率联动）→ 刷新数据持久。
+- 本次前端未做拖拽排序（reorder 接口后端已就绪，前端后续可加）。
+
 ## 服务器部署线
 
 ### M1 ECS 基础部署

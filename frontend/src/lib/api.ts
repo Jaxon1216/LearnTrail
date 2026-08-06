@@ -87,3 +87,153 @@ export function logout(): Promise<{ ok: boolean }> {
 export function getMe(): Promise<{ user: User }> {
   return apiFetch("/api/me");
 }
+
+// ========== M3：个人信息卡 ==========
+
+// 完整个人资料（含 profile 字段，仍不含 password）。
+export interface ProfileUser extends User {
+  education: string | null;
+  bio: string | null;
+  contactType: string | null;
+  contactValue: string | null;
+}
+
+export function updateProfile(input: {
+  name: string;
+  education?: string | null;
+  bio?: string | null;
+  contactType?: string | null;
+  contactValue?: string | null;
+}): Promise<{ user: ProfileUser }> {
+  return apiFetch("/api/me/profile", {
+    method: "PUT",
+    body: JSON.stringify(input)
+  });
+}
+
+// ========== M3：宏观目标 ==========
+
+export interface Goal {
+  id: string;
+  title: string;
+  orderIndex: number;
+}
+
+export function listGoals(): Promise<{ goals: Goal[] }> {
+  return apiFetch("/api/goals");
+}
+
+export function createGoal(title: string): Promise<{ goal: Goal }> {
+  return apiFetch("/api/goals", {
+    method: "POST",
+    body: JSON.stringify({ title })
+  });
+}
+
+export function deleteGoal(goalId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/goals/${goalId}`, { method: "DELETE" });
+}
+
+// ========== M3：学习路线 ==========
+
+// 后端路线分类枚举，和 schema 的 RouteCategory 对齐。
+export type RouteCategory =
+  | "frontend"
+  | "backend"
+  | "english"
+  | "network"
+  | "other";
+
+// 节点标签，和 schema 的 RouteNodeTag 对齐。
+export type RouteNodeTag = "study" | "project";
+
+// 列表项：路线基本信息 + 完成率统计（后端 listRoutes 返回）。
+export interface RouteListItem {
+  id: string;
+  name: string;
+  category: RouteCategory;
+  orderIndex: number;
+  totalNodes: number;
+  completedNodes: number;
+  completionRate: number;
+}
+
+export interface RouteNode {
+  id: string;
+  routeId: string;
+  title: string;
+  tag: RouteNodeTag;
+  deadline: string | null;
+  completed: boolean;
+  orderIndex: number;
+}
+
+// 详情：路线 + 节点列表 + 完成率（后端 getRouteDetail 返回）。
+export interface RouteDetail extends RouteListItem {
+  nodes: RouteNode[];
+}
+
+export function listRoutes(): Promise<{ routes: RouteListItem[] }> {
+  return apiFetch("/api/routes");
+}
+
+export function getRoute(routeId: string): Promise<{ route: RouteDetail }> {
+  return apiFetch(`/api/routes/${routeId}`);
+}
+
+export function createRoute(input: {
+  name: string;
+  category: RouteCategory;
+}): Promise<{ route: RouteListItem }> {
+  return apiFetch("/api/routes", {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+}
+
+export function updateRoute(
+  routeId: string,
+  input: { name: string; category: RouteCategory }
+): Promise<{ route: RouteListItem }> {
+  return apiFetch(`/api/routes/${routeId}`, {
+    method: "PUT",
+    body: JSON.stringify(input)
+  });
+}
+
+export function deleteRoute(routeId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/routes/${routeId}`, { method: "DELETE" });
+}
+
+// ========== M3：路线节点 ==========
+
+export function createNode(
+  routeId: string,
+  input: { title: string; tag: RouteNodeTag; deadline?: string | null }
+): Promise<{ node: RouteNode }> {
+  return apiFetch(`/api/routes/${routeId}/nodes`, {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+}
+
+// 切换完成状态：显式传 completed，幂等。
+export function setNodeComplete(
+  routeId: string,
+  nodeId: string,
+  completed: boolean
+): Promise<{ node: RouteNode }> {
+  return apiFetch(`/api/routes/${routeId}/nodes/${nodeId}/complete`, {
+    method: "PATCH",
+    body: JSON.stringify({ completed })
+  });
+}
+
+export function deleteNode(
+  routeId: string,
+  nodeId: string
+): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/routes/${routeId}/nodes/${nodeId}`, {
+    method: "DELETE"
+  });
+}
