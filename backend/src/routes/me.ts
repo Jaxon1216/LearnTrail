@@ -4,6 +4,7 @@ import { unauthorized } from "../lib/httpError.js";
 import { requireAuth } from "../middleware/auth.js";
 import { getUserById } from "../services/auth.js";
 import { updateProfile } from "../services/profile.js";
+import { getMyDashboard } from "../services/visits.js";
 import { updateProfileSchema } from "../validators/profile.js";
 
 // me 路由用来返回“当前登录用户”的信息，前端刷新页面后靠它恢复登录态。
@@ -42,5 +43,19 @@ meRouter.put(
     const input = updateProfileSchema.parse(req.body);
     const user = await updateProfile(userId, input);
     res.json({ user });
+  })
+);
+
+// GET /api/me/dashboard 我的运营看板（总访问量 / 总点赞 / 粗略 UV）（M10）
+meRouter.get(
+  "/dashboard",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const userId = req.userId;
+    if (!userId) {
+      throw unauthorized();
+    }
+    const dashboard = await getMyDashboard(userId);
+    res.json(dashboard);
   })
 );

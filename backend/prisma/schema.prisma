@@ -25,7 +25,6 @@ model User {
   // 记住：类型后面的 [] 表示一对多关系，一个用户可以有多个目标、路线等。
   goals        MacroGoal[]
   routes       Route[]
-  references   RouteReference[]
   likes        Like[]
   comments     Comment[]
   resources    Resource[]
@@ -54,12 +53,12 @@ model Route {
   id          String           @id @default(cuid())
   userId      String
   name        String
-  category    RouteCategory
+  // category 保留字段但不再由用户选择，统一默认 other（历史遗留，前端已不暴露分类）。
+  category    RouteCategory    @default(other)
   orderIndex  Int              @default(0)
   likeCount   Int              @default(0)
   viewCount   Int              @default(0)
   nodes       RouteNode[]
-  references  RouteReference[]
   likes       Like[]
   comments    Comment[]
   resources   Resource[]
@@ -69,8 +68,8 @@ model Route {
 
   // userId + orderIndex 支持读取用户自己的路线列表并保持自定义排序。
   @@index([userId, orderIndex])
-  // category + likeCount 支持分类热门榜的数据库兜底查询。
-  @@index([category, likeCount])
+  // likeCount 支持全局排行榜的数据库兜底查询（按点赞降序）。
+  @@index([likeCount])
 }
 
 // RouteNode 是路线下的具体学习/项目节点，用 completed 计算完成率。
@@ -85,25 +84,13 @@ model RouteNode {
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
   route      Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  // 推荐资源可以挂在具体节点上（M7 改造：资源绑定到节点）。
+  resources  Resource[]
 
   // 读取某条路线的节点时，需要按 orderIndex 排序。
   @@index([routeId, orderIndex])
   // routeId + completed 支持快速统计某条路线的完成情况。
   @@index([routeId, completed])
-}
-
-model RouteReference {
-  id        String   @id @default(cuid())
-  userId    String
-  routeId   String
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  route     Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
-
-  // 常考/重要：联合唯一约束，保证同一用户不会重复参考同一条路线。
-  @@unique([userId, routeId])
-  @@index([userId, createdAt])
-  @@index([routeId])
 }
 
 model Like {
@@ -130,7 +117,9 @@ model Comment {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   route     Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
   // 常考/重要：自关联关系，用 parentId 表示评论回复评论。
-  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  // onDelete: Cascade —— 删掉顶层评论时，它的一级回复（子评论）也一起删掉，
+  // 否则父评论被删、子评论的 parentId 悬空会触发外键约束错误。
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   Comment[] @relation("CommentReplies")
 
   @@index([routeId, createdAt])
@@ -141,6 +130,7 @@ model Resource {
   id          String       @id @default(cuid())
   userId      String
   routeId     String?
+  nodeId      String?
   name        String
   value       String
   type        ResourceType
@@ -151,9 +141,12 @@ model Resource {
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   // 记住：Route? 和 routeId? 表示资源可以挂在路线下，也可以只是用户全局资源。
   route       Route?       @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  // 资源可挂在具体节点上（nodeId 可空，兼容历史全局资源）；节点删除时资源一并删除。
+  node        RouteNode?   @relation(fields: [nodeId], references: [id], onDelete: Cascade)
 
   @@index([userId, orderIndex])
   @@index([routeId, orderIndex])
+  @@index([nodeId, orderIndex])
   @@index([type])
 }
 

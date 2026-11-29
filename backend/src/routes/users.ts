@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { asyncHandler } from "../lib/asyncHandler.js";
+import { unauthorized } from "../lib/httpError.js";
 import { getUserSpace, listStudyRoom } from "../services/users.js";
 import { requireAuth } from "../middleware/auth.js";
 import { userIdParamSchema } from "../validators/users.js";
@@ -24,7 +25,12 @@ usersRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
     const { id } = userIdParamSchema.parse(req.params);
-    const space = await getUserSpace(id);
+    // requireAuth 已注入 req.userId，即“正在围观的人”，传给 service 标记点赞/参考态。
+    const viewerId = req.userId;
+    if (!viewerId) {
+      throw unauthorized();
+    }
+    const space = await getUserSpace(id, viewerId);
     res.json(space);
   })
 );

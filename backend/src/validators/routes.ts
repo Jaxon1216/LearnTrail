@@ -9,7 +9,8 @@ import { z } from "zod";
 
 export const createRouteSchema = z.object({
   name: z.string().trim().min(1, "路线名不能为空").max(30, "路线名最多 30 个字符"),
-  category: z.nativeEnum(RouteCategory)
+  // category 不再由用户选择，默认 other（保留字段兼容历史数据）。可选传入。
+  category: z.nativeEnum(RouteCategory).optional()
 });
 
 export const updateRouteSchema = createRouteSchema;

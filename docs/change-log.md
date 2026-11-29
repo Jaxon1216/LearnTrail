@@ -80,6 +80,61 @@ npm test --workspace backend
 - 浏览器端到端实测通过：注册 Alice 造路线 + 节点（完成率 50%）→ 注册 Bob → 自习室看到两人及完成率 → 点开 Alice 空间 → 展开路线看到只读节点（完成态带删除线、无 checkbox / 删除按钮）。
 - 至此第一阶段 MVP（M0–M4）全部完成：注册登录 → 建路线 → 加节点 → 标完成 → 进自习室看别人进度，最小闭环打通。
 
+### M5 点赞 + 参考路线
+
+- 新增 `services/likes.ts` + `routes/likes.ts`（挂 `/api`）：`POST/DELETE /api/routes/:id/like`、`POST/DELETE /api/routes/:id/reference`、`GET /api/references`。
+- 学习点「反向归属校验」：M2–M4 都是“只能改自己的”，点赞相反——`likeRoute` 校验 `route.userId === userId` 则拒绝（`cannot_like_own` 400）。
+- 点赞用 `$transaction` 双写：`like.create` + `Route.likeCount increment`；靠 `@@unique([userId,routeId])` 防重复，捕获 Prisma P2002 转 409。取消点赞用 `deleteMany` 幂等。
+- 点赞成功后同步更新 Redis 热门榜 ZSET（`bumpHotScore`，见 M9）。
+- `getUserSpace` 增加 `viewerId` 入参，用两次 `in` 查询（防 N+1）标记每条路线 `likedByMe` / `referencedByMe`。
+- 关键坑：`likesRouter` 挂在 `/api` 前缀会前缀匹配所有 `/api/*`，因此**不能用 `router.use(requireAuth)` 全局守卫**（会误拦 `/api/pv`），改为每个具体路由单独挂 `requireAuth`。
+- 前端：`UserSpaceModal` 每条路线加❤️点赞 / 🔖参考按钮（自己的路线禁用点赞）；新增 `ReferencesCard`（我的参考路线，可移除）。测试 `likes.test.ts` 7 例。
+
+### M6 评论系统
+
+- Schema 唯一变更：`Comment.parent` 自关联加 `onDelete: Cascade`（迁移 `comment_cascade`），删顶层评论时其一级回复级联删除。
+- 新增 `services/comments.ts` + `routes/comments.ts`（`/api/routes/:id/comments` 子路由，`mergeParams`）：列表 / 发评论 / 删评论。
+- 一次查出该路线全部评论，内存组装成“顶层 + 回复”两层树（防 N+1）。严格一级回复：`parentId` 指向的父评论其 `parentId` 必须为 null，否则 `reply_too_deep` 400。删评论走正向归属（只能删自己的，否则 403）。
+- 前端：新增 `CommentsSection`，挂在他人空间展开的路线详情底部；回复缩进展示，只有自己的评论显示删除按钮。测试 `comments.test.ts` 4 例。
+
+### M7 推荐学习资源
+
+- 新增 `services/resources.ts` + `routes/resources.ts`（`/api/resources` CRUD + `/reorder`），完整复用 goals 的“归属 + orderIndex 末尾追加 + reorder 事务”套路；`assertResourceOwner` 加入 `lib/ownership.ts`。
+- `type` 用 `z.nativeEnum(ResourceType)`；本轮只做用户全局资源（`routeId = null`）。`getUserSpace` 增加返回该用户公开资源。
+- 前端：新增 `ResourcesCard`（我的路线页右栏，类型下拉 + Markdown 式链接重命名展示，URL 渲染成可点链接）；`UserSpaceModal` 加只读推荐资源区。测试 `resources.test.ts` 4 例。
+
+### M8 PV 异步落库（BullMQ + 独立 Worker）
+
+- 引入 `bullmq`（`ioredis` 已有）。新增 `lib/redis.ts`（ioredis 单例，照抄 Prisma 的 globalThis 防热重载套路，`maxRetriesPerRequest: null` 满足 BullMQ 要求）。
+- 生产者 `queues/pvQueue.ts`：`enqueuePv` 把访问事件入队（O(1)，不阻塞主链路）。路由 `routes/pv.ts`（`POST /api/pv`，**匿名可打**：登录用户用 userId 作 visitorId，否则用 IP），入队即返回。
+- 消费者 `worker.ts`（与 `server.ts` 平级的独立进程）：`Worker("pv")` 消费落库 `Visit` + 路线 `viewCount +1`。**容错**：`viewCount` 用 `updateMany`（路线可能已删，匹配 0 条不抛错）。优雅退出 `worker.close()`。
+- 落库逻辑抽成 `persistVisit` 便于直接测试（不依赖 worker 端到端）。`package.json` 加 `worker` / `worker:start` 脚本。测试 `pv.test.ts` 3 例。
+
+### M9 热门分类榜（Redis ZSET）
+
+- 新增 `services/hotRank.ts`：每分类一个 ZSET（`hot:{category}`），member=routeId、score=热度。`bumpHotScore`（ZINCRBY，点赞 +1 / 取消 -1）、`getHotRoutes`（ZREVRANGE 取 TopN → 回 DB 补详情 → 按名次重排）、`recomputeHot`（从 DB `likeCount` 全量重建，pipeline 批量）。
+- 双写：M5 点赞/取消同步更新 ZSET；`worker.ts` 用 BullMQ v6 的 `upsertJobScheduler` 每 60s 触发一次 `recomputeHot` 兜底纠偏。热度公式本轮简化为 `score = likeCount`（PV / 时间衰减留扩展点）。
+- 路由 `routes/hot.ts`（`GET /api/hot?category=`）。前端新增 `HotBoard` + App 第三个 Tab「热门榜」，分类切换 + TopN 榜单，点条目打开作者空间。测试 `hot.test.ts` 3 例。
+
+### M10 PV/UV 监控看板
+
+- `services/visits.ts` 增 `getMyDashboard`：聚合我所有路线的 `viewCount` / `likeCount` 之和 + 路线数；粗略 UV 用 `visit.groupBy(visitorId)` 去重计数。路由挂在 `GET /api/me/dashboard`。
+- 前端新增 `DashboardCard`（我的路线页右栏，2×2 指标：总访问 / 访客数 / 总点赞 / 路线数）。
+- 浏览器端到端实测通过：Alice 建路线 → Bob 点赞（计数 1、热门榜出现、爱心实心）+ 设为参考（进 Bob 的参考列表）+ 评论 + 一级回复 → Alice 看板显示总访问 1 / 访客 1 / 点赞 1 / 路线 1（PV 经 worker 异步落库后聚合）。
+- 至此第二 + 三阶段（M5–M10）完成；**M11 链接预渲染（可选加分项）本轮跳过**。累计后端测试 51 例通过。
+
+### 产品语义调整（路线/节点/资源/点赞/榜单）
+
+按产品反馈对已实现功能做了一轮语义重构（迁移 `product_semantics_refactor`）：
+
+- **路线去分类**：建路线只填自定义名称，前端去掉分类下拉。`RouteCategory` 字段在 schema 保留（`@default(other)`）兼容历史，但接口 `category` 变为可选、前端不再暴露。索引从 `@@index([category, likeCount])` 改为 `@@index([likeCount])`。
+- **节点可编辑**：前端 `NodesList` 给每个节点加 inline 编辑（标题 + 标签，铅笔图标进入编辑态，勾/叉保存或取消），调用已就绪的 `PUT /api/routes/:id/nodes/:nodeId`。
+- **推荐资源挂节点**：`Resource` 加 `nodeId`（可空，`onDelete: Cascade`），接口从 `/api/resources` 改为 `/api/routes/:id/nodes/:nodeId/resources`（子路由 `mergeParams`），归属经父路线校验。资源随 `getRouteDetail` 按节点返回；前端在节点下就地增删/展示（URL 渲染成可点链接）。移除了旧的“用户全局资源卡”。
+- **点赞放开 + 移除参考路线**：删除 `RouteReference` 表及“收藏别人路线 / 设为参考”全部逻辑与前端卡片。改为**所有别人的路线都可点赞**（仍禁止给自己点赞），点赞即计入排行榜。
+- **全局排行榜**：热门榜从“按分类分桶”改为**单一全局榜**（Redis key `hot:all`），按点赞数降序。`bumpHotScore` / `getHotRoutes` / `recomputeHot` 去掉 category 参数；`GET /api/hot` 去掉 category query；前端 `HotBoard` 去掉分类切换标签。
+- 测试相应更新（likes 去参考用例、hot 改全局、resources 改挂节点），后端 49 例通过。
+- 浏览器端到端实测通过：建路线无分类下拉 → 节点改标题 → 节点下加 GitHub 资源 → 勾完成 100% → 他人点赞（计数 1、爱心实心，无“设为参考”）→ 全局热门榜出现该路线（无分类标签）→ 我的路线页右栏只剩看板 + 宏观目标。
+
 ## 服务器部署线
 
 ### M1 ECS 基础部署
@@ -101,6 +156,13 @@ npm test --workspace backend
 - 接入 HTTPS，计划使用 Certbot + Nginx。
 - 补充 SSH 安全加固，例如密钥登录、禁用 root 密码登录、fail2ban。
 - API Dockerfile 暂缓，等 M2 或 M1 收尾稳定后再把 API 从 PM2 迁移到 Docker Compose。
+
+### Worker 进程部署（M8 起新增）
+
+- 自 M8 起后端多了一个**独立的 worker 进程**（BullMQ 消费 PV 落库 + 每 60s 重算热门榜），与 API 进程分离。
+- 线上需用 PM2 额外托管一个进程，建议进程名 `learntrail-worker`，启动命令 `npm run worker:start --workspace backend`（即 `node dist/worker.js`），并 `pm2 save` 固化。
+- worker 与 API 共享同一 `.env`（同一 `REDIS_URL` / `DATABASE_URL`）。Redis 是二者通信的队列后端，务必先起 Redis。
+- 部署更新流程：`git pull` → `npm ci` → `npm run build` → `npm run db:deploy` → `pm2 restart learntrail-api learntrail-worker`。
 
 ## 后续演进线
 

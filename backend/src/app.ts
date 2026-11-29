@@ -8,7 +8,10 @@ import { errorHandler } from "./middleware/error.js";
 import { authRouter } from "./routes/auth.js";
 import { goalsRouter } from "./routes/goals.js";
 import { healthRouter } from "./routes/health.js";
+import { hotRouter } from "./routes/hot.js";
+import { likesRouter } from "./routes/likes.js";
 import { meRouter } from "./routes/me.js";
+import { pvRouter } from "./routes/pv.js";
 import { routesRouter } from "./routes/routes.js";
 import { usersRouter } from "./routes/users.js";
 
@@ -49,6 +52,13 @@ export function createApp() {
   app.use("/api/routes", routesRouter);
   // 自习室：用户列表 + 查看他人空间（只读互看）。
   app.use("/api/users", usersRouter);
+  // 点赞：/routes/:id/like。
+  // 挂在 /api 下；因 routesRouter 没有 /:id/like 这类子路径，请求会穿过它落到这里。
+  app.use("/api", likesRouter);
+  // PV 埋点：匿名可打，入队后立即返回，落库交给 worker。
+  app.use("/api/pv", pvRouter);
+  // 热门分类榜：读 Redis ZSET。
+  app.use("/api/hot", hotRouter);
 
   // 兜底 404 要放在所有正常路由之后；前面都没匹配到，才说明接口不存在。
   app.use((_req, res) => {

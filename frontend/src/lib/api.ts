@@ -147,15 +147,28 @@ export type RouteCategory =
 // 节点标签，和 schema 的 RouteNodeTag 对齐。
 export type RouteNodeTag = "study" | "project";
 
+// 推荐资源类型，和 schema 的 ResourceType 对齐。
+export type ResourceType = "github" | "book" | "blogger" | "course" | "link";
+
+// 挂在节点上的推荐资源。
+export interface Resource {
+  id: string;
+  name: string;
+  value: string;
+  type: ResourceType;
+  nodeId: string | null;
+  orderIndex: number;
+}
+
 // 列表项：路线基本信息 + 完成率统计（后端 listRoutes 返回）。
 export interface RouteListItem {
   id: string;
   name: string;
-  category: RouteCategory;
   orderIndex: number;
   totalNodes: number;
   completedNodes: number;
   completionRate: number;
+  likeCount: number;
 }
 
 export interface RouteNode {
@@ -166,6 +179,8 @@ export interface RouteNode {
   deadline: string | null;
   completed: boolean;
   orderIndex: number;
+  // 路线详情里，节点会带上挂在它上面的推荐资源。
+  resources?: Resource[];
 }
 
 // 详情：路线 + 节点列表 + 完成率（后端 getRouteDetail 返回）。
@@ -181,9 +196,9 @@ export function getRoute(routeId: string): Promise<{ route: RouteDetail }> {
   return apiFetch(`/api/routes/${routeId}`);
 }
 
+// 建路线只需名称（路线名用户自定义，不再选分类）。
 export function createRoute(input: {
   name: string;
-  category: RouteCategory;
 }): Promise<{ route: RouteListItem }> {
   return apiFetch("/api/routes", {
     method: "POST",
@@ -193,7 +208,7 @@ export function createRoute(input: {
 
 export function updateRoute(
   routeId: string,
-  input: { name: string; category: RouteCategory }
+  input: { name: string }
 ): Promise<{ route: RouteListItem }> {
   return apiFetch(`/api/routes/${routeId}`, {
     method: "PUT",
@@ -213,6 +228,23 @@ export function createNode(
 ): Promise<{ node: RouteNode }> {
   return apiFetch(`/api/routes/${routeId}/nodes`, {
     method: "POST",
+    body: JSON.stringify(input)
+  });
+}
+
+// 编辑节点：标题 / 标签 / 截止 / 完成态，字段可选，部分更新。
+export function updateNode(
+  routeId: string,
+  nodeId: string,
+  input: {
+    title?: string;
+    tag?: RouteNodeTag;
+    deadline?: string | null;
+    completed?: boolean;
+  }
+): Promise<{ node: RouteNode }> {
+  return apiFetch(`/api/routes/${routeId}/nodes/${nodeId}`, {
+    method: "PUT",
     body: JSON.stringify(input)
   });
 }
@@ -259,11 +291,16 @@ export interface StudyRoomItem extends PublicUser {
   completionRate: number;
 }
 
-// 他人空间：公开资料 + 目标 + 路线（各带完成率）。节点在展开路线详情时再拉。
+// 他人空间里的路线：在 RouteListItem 基础上多两个“我对它的态度”标记。
+export interface SpaceRoute extends RouteListItem {
+  likedByMe: boolean;
+}
+
+// 他人空间：公开资料 + 目标 + 路线（各带完成率）。节点/资源在展开路线详情时再拉。
 export interface UserSpace {
   user: PublicUser;
   goals: Goal[];
-  routes: RouteListItem[];
+  routes: SpaceRoute[];
 }
 
 // 自习室：所有用户 + 各自总体完成率。
@@ -274,4 +311,126 @@ export function listUsers(): Promise<{ users: StudyRoomItem[] }> {
 // 查看某个用户的空间。
 export function getUserSpace(userId: string): Promise<UserSpace> {
   return apiFetch(`/api/users/${userId}`);
+}
+
+// ========== M5：点赞（所有路线都可被别人点赞）==========
+
+export function likeRoute(routeId: string): Promise<{ liked: boolean }> {
+  return apiFetch(`/api/routes/${routeId}/like`, { method: "POST" });
+}
+
+export function unlikeRoute(routeId: string): Promise<{ liked: boolean }> {
+  return apiFetch(`/api/routes/${routeId}/like`, { method: "DELETE" });
+}
+
+// ========== M7：推荐资源（挂在节点上）==========
+
+export function createNodeResource(
+  routeId: string,
+  nodeId: string,
+  input: { name: string; value: string; type: ResourceType }
+): Promise<{ resource: Resource }> {
+  return apiFetch(`/api/routes/${routeId}/nodes/${nodeId}/resources`, {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+}
+
+export function deleteNodeResource(
+  routeId: string,
+  nodeId: string,
+  resourceId: string
+): Promise<{ ok: boolean }> {
+  return apiFetch(
+    `/api/routes/${routeId}/nodes/${nodeId}/resources/${resourceId}`,
+    { method: "DELETE" }
+  );
+}
+
+// ========== M6：评论 ==========
+
+// 评论节点：作者 + 是否我发的（决定显不显示删除按钮）+ 一级回复列表。
+export interface CommentNode {
+  id: string;
+  content: string;
+  authorId: string;
+  authorName: string;
+  createdAt: string;
+  isMine: boolean;
+  replies: CommentNode[];
+}
+
+export function listComments(
+  routeId: string
+): Promise<{ comments: CommentNode[] }> {
+  return apiFetch(`/api/routes/${routeId}/comments`);
+}
+
+export function createComment(
+  routeId: string,
+  content: string,
+  parentId?: string
+): Promise<{ comment: { id: string } }> {
+  return apiFetch(`/api/routes/${routeId}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ content, parentId })
+  });
+}
+
+export function deleteComment(
+  routeId: string,
+  commentId: string
+): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/routes/${routeId}/comments/${commentId}`, {
+    method: "DELETE"
+  });
+}
+
+// ========== M8：PV 埋点 ==========
+
+// 打一次访问点。失败静默（埋点不该打扰用户），所以单独 fetch 不走 apiFetch 的抛错。
+export function recordPv(
+  targetType: "route" | "user" | "home",
+  targetId?: string
+): void {
+  // 不 await、不 catch 报错：埋点是“尽力而为”，失败无所谓，绝不阻塞或打断用户操作。
+  void fetch("/api/pv", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ targetType, targetId })
+  }).catch(() => {
+    /* 埋点失败静默忽略 */
+  });
+}
+
+// ========== M9：全局热门排行榜 ==========
+
+export interface HotRoute {
+  rank: number;
+  id: string;
+  name: string;
+  likeCount: number;
+  hotScore: number;
+  authorId: string;
+  authorName: string;
+  completionRate: number;
+}
+
+// 全局榜，按点赞数降序。
+export function getHotRoutes(): Promise<{ routes: HotRoute[] }> {
+  return apiFetch("/api/hot");
+}
+
+// ========== M10：我的看板 ==========
+
+export interface Dashboard {
+  routeCount: number;
+  totalViews: number;
+  totalLikes: number;
+  uv: number;
+}
+
+export function getDashboard(): Promise<Dashboard> {
+  return apiFetch("/api/me/dashboard");
 }

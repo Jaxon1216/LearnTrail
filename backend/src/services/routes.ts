@@ -72,7 +72,13 @@ export async function getRouteDetail(routeId: string) {
   await assertRouteExists(routeId);
   const route = await prisma.route.findUnique({
     where: { id: routeId },
-    include: { nodes: { orderBy: { orderIndex: "asc" } } }
+    include: {
+      // 节点按顺序返回；每个节点带上挂在它上面的推荐资源（按 orderIndex）。
+      nodes: {
+        orderBy: { orderIndex: "asc" },
+        include: { resources: { orderBy: { orderIndex: "asc" } } }
+      }
+    }
   });
   // assertRouteExists 已保证存在，这里 route 一定不为 null，做个类型收窄。
   if (!route) throw badRequest();

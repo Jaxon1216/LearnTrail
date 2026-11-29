@@ -2,6 +2,8 @@ import { Router } from "express";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { unauthorized } from "../lib/httpError.js";
 import { requireAuth } from "../middleware/auth.js";
+import { commentsRouter } from "./comments.js";
+import { resourcesRouter } from "./resources.js";
 import {
   createNode,
   createRoute,
@@ -161,3 +163,9 @@ nodesRouter.delete(
 
 // 把 nodes 子路由挂到 /:id/nodes 前缀下。
 routesRouter.use("/:id/nodes", nodesRouter);
+
+// 把 resources 子路由挂到 /:id/nodes/:nodeId/resources 前缀下（资源挂节点）。
+nodesRouter.use("/:nodeId/resources", resourcesRouter);
+
+// 把 comments 子路由挂到 /:id/comments 前缀下（M6）。
+routesRouter.use("/:id/comments", commentsRouter);

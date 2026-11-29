@@ -2,30 +2,18 @@ import {
   ChevronDown,
   ChevronRight,
   GraduationCap,
+  Heart,
+  Link2,
   Mail,
   X
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import * as api from "../lib/api.js";
-import {
-  ApiError,
-  type RouteCategory,
-  type RouteDetail,
-  type UserSpace
-} from "../lib/api.js";
+import { ApiError, type RouteDetail, type UserSpace } from "../lib/api.js";
+import { CommentsSection } from "./CommentsSection.js";
 
-// 他人空间弹窗（M4，只读）。
-// 与“我的路线”不同：这里没有任何增删改按钮，纯围观——看别人的信息卡、目标、路线和完成率。
-// 展开某条路线时才按需拉它的详情（含节点），节点也只展示、不可勾选。
-
-// 分类中文名，和 RoutesPanel 保持一致（后端 RouteCategory 枚举）。
-const CATEGORY_LABELS: Record<RouteCategory, string> = {
-  frontend: "前端",
-  backend: "后端",
-  english: "英语",
-  network: "网络",
-  other: "其他"
-};
+// 他人空间弹窗（只读围观）。看别人的信息卡、目标、路线、完成率、节点与节点资源。
+// 可以给别人的路线点赞。展开路线时按需拉详情（含节点 + 节点上的资源）。
 
 // 联系方式类型的展示名。
 const CONTACT_LABELS: Record<string, string> = {
@@ -35,11 +23,22 @@ const CONTACT_LABELS: Record<string, string> = {
   email: "邮箱"
 };
 
+// 资源类型展示名。
+const RESOURCE_TYPE_LABELS: Record<string, string> = {
+  github: "GitHub",
+  book: "书籍",
+  blogger: "博主",
+  course: "课程",
+  link: "链接"
+};
+
 export function UserSpaceModal({
   userId,
+  currentUserId,
   onClose
 }: {
   userId: string;
+  currentUserId: string;
   onClose: () => void;
 }) {
   const [space, setSpace] = useState<UserSpace | null>(null);
@@ -48,21 +47,36 @@ export function UserSpaceModal({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RouteDetail | null>(null);
 
-  // 拉这个用户的空间（信息卡 + 目标 + 路线）。
-  useEffect(() => {
-    let active = true;
-    api
-      .getUserSpace(userId)
-      .then((data) => active && setSpace(data))
-      .catch(
-        (err) =>
-          active &&
-          setError(err instanceof ApiError ? err.message : "加载失败")
-      );
-    return () => {
-      active = false;
-    };
+  // 拉这个用户的空间（信息卡 + 目标 + 路线）。抽成 useCallback，点赞/参考后可复用来刷新。
+  const loadSpace = useCallback(async () => {
+    try {
+      const data = await api.getUserSpace(userId);
+      setSpace(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "加载失败");
+    }
   }, [userId]);
+
+  useEffect(() => {
+    void loadSpace();
+    // 打开某人空间：打一次 user PV（M8）。失败静默。
+    api.recordPv("user", userId);
+  }, [loadSpace, userId]);
+
+  // 是否在看自己的空间：自己的路线不能点赞（后端也会拦，这里先禁用按钮提升体验）。
+  const isSelf = userId === currentUserId;
+
+  // 点赞 / 取消点赞：切换后重拉空间，likeCount 与按钮态跟着更新。
+  async function toggleLike(routeId: string, likedByMe: boolean) {
+    setError(null);
+    try {
+      if (likedByMe) await api.unlikeRoute(routeId);
+      else await api.likeRoute(routeId);
+      await loadSpace();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "操作失败");
+    }
+  }
 
   // 展开路线时拉详情（复用 GET /api/routes/:id，人人可看）。
   const loadDetail = useCallback(async (routeId: string) => {
@@ -75,8 +89,11 @@ export function UserSpaceModal({
   }, []);
 
   useEffect(() => {
-    if (expandedId) void loadDetail(expandedId);
-    else setDetail(null);
+    if (expandedId) {
+      void loadDetail(expandedId);
+      // 展开某条路线：打一次 route PV（M8）。
+      api.recordPv("route", expandedId);
+    } else setDetail(null);
   }, [expandedId, loadDetail]);
 
   return (
@@ -179,7 +196,6 @@ export function UserSpaceModal({
                         <div className="flex-1">
                           <h4 className="font-medium">{route.name}</h4>
                           <p className="text-xs text-black/50">
-                            {CATEGORY_LABELS[route.category]} ·{" "}
                             {route.completedNodes}/{route.totalNodes} 完成
                           </p>
                         </div>
@@ -196,39 +212,98 @@ export function UserSpaceModal({
                         />
                       </div>
 
-                      {/* 展开：只读节点列表 */}
+                      {/* 点赞行。看自己空间时禁用点赞（后端也会拦）。 */}
+                      <div className="mt-2 flex items-center gap-3 text-xs">
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          onClick={() => toggleLike(route.id, route.likedByMe)}
+                          title={isSelf ? "不能给自己的路线点赞" : ""}
+                          className={
+                            "inline-flex items-center gap-1 transition disabled:opacity-40 " +
+                            (route.likedByMe
+                              ? "text-clay"
+                              : "text-black/45 hover:text-clay")
+                          }
+                        >
+                          {/* fill-current：已赞时把爱心填成实心（用当前文字色填充） */}
+                          <Heart
+                            className={
+                              route.likedByMe ? "h-4 w-4 fill-current" : "h-4 w-4"
+                            }
+                          />
+                          {route.likeCount}
+                        </button>
+                      </div>
+
+                      {/* 展开：只读节点列表 + 评论区 */}
                       {expanded && detail && detail.id === route.id && (
-                        <ul className="mt-3 space-y-1.5">
-                          {detail.nodes.map((node) => (
-                            <li
-                              key={node.id}
-                              className="flex items-center gap-2 text-sm"
-                            >
-                              {/* 只读小圆点：完成绿、未完成灰 */}
-                              <span
-                                className={
-                                  node.completed
-                                    ? "h-2 w-2 rounded-full bg-meadow"
-                                    : "h-2 w-2 rounded-full bg-black/20"
-                                }
-                              />
-                              <span
-                                className={
-                                  node.completed
-                                    ? "text-black/35 line-through"
-                                    : ""
-                                }
-                              >
-                                {node.title}
-                              </span>
-                            </li>
-                          ))}
-                          {detail.nodes.length === 0 && (
-                            <li className="text-sm text-black/40">
-                              还没有节点
-                            </li>
-                          )}
-                        </ul>
+                        <>
+                          <ul className="mt-3 space-y-2">
+                            {detail.nodes.map((node) => (
+                              <li key={node.id} className="text-sm">
+                                <div className="flex items-center gap-2">
+                                  {/* 只读小圆点：完成绿、未完成灰 */}
+                                  <span
+                                    className={
+                                      node.completed
+                                        ? "h-2 w-2 rounded-full bg-meadow"
+                                        : "h-2 w-2 rounded-full bg-black/20"
+                                    }
+                                  />
+                                  <span
+                                    className={
+                                      node.completed
+                                        ? "text-black/35 line-through"
+                                        : ""
+                                    }
+                                  >
+                                    {node.title}
+                                  </span>
+                                </div>
+                                {/* 节点上的推荐资源（只读） */}
+                                {(node.resources ?? []).length > 0 && (
+                                  <ul className="mt-1 space-y-0.5 pl-4">
+                                    {(node.resources ?? []).map((r) => (
+                                      <li
+                                        key={r.id}
+                                        className="flex items-center gap-1.5 text-xs"
+                                      >
+                                        <Link2 className="h-3 w-3 text-black/30" />
+                                        <span className="rounded bg-paper px-1 py-0.5 text-black/45">
+                                          {RESOURCE_TYPE_LABELS[r.type] ?? r.type}
+                                        </span>
+                                        {/^https?:\/\//i.test(r.value) ? (
+                                          <a
+                                            href={r.value}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-meadow hover:underline"
+                                          >
+                                            {r.name}
+                                          </a>
+                                        ) : (
+                                          <span className="text-black/60">
+                                            {r.name}
+                                            <span className="ml-1 text-black/35">
+                                              （{r.value}）
+                                            </span>
+                                          </span>
+                                        )}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </li>
+                            ))}
+                            {detail.nodes.length === 0 && (
+                              <li className="text-sm text-black/40">
+                                还没有节点
+                              </li>
+                            )}
+                          </ul>
+                          <CommentsSection routeId={route.id} />
+                        </>
                       )}
                     </article>
                   );

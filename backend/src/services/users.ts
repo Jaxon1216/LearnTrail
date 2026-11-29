@@ -101,7 +101,9 @@ export async function listStudyRoom(): Promise<StudyRoomItem[]> {
 // 他人空间：某个用户的公开资料 + 宏观目标 + 路线（含各自完成率）。
 // 只读，任何登录用户都能看。查不到用户 -> 404。
 // 复用 M3 已有的 listGoals / listRoutes，避免重复实现（它们只按 userId 过滤，天然支持看别人）。
-export async function getUserSpace(userId: string) {
+// viewerId 是“正在看的人”（当前登录用户），用来标记每条路线“我点过赞没”，供前端渲染点赞按钮选中态。
+// 注：推荐资源现在挂在节点上，随路线详情（getRouteDetail）一起返回，这里不再单独聚合。
+export async function getUserSpace(userId: string, viewerId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -124,5 +126,22 @@ export async function getUserSpace(userId: string) {
     listRoutes(userId)
   ]);
 
-  return { user, goals, routes };
+  // 标记 viewer 对这些路线的点赞态。
+  // 防 N+1：不在循环里逐条查，而是用一次 in 查询把 viewer 的点赞记录一次捞回，再内存标记。
+  const routeIds = routes.map((r) => r.id);
+  const myLikes =
+    routeIds.length === 0
+      ? []
+      : await prisma.like.findMany({
+          where: { userId: viewerId, routeId: { in: routeIds } },
+          select: { routeId: true }
+        });
+  const likedSet = new Set(myLikes.map((l) => l.routeId));
+
+  const routesWithFlags = routes.map((r) => ({
+    ...r,
+    likedByMe: likedSet.has(r.id)
+  }));
+
+  return { user, goals, routes: routesWithFlags };
 }

@@ -3,20 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import * as api from "../lib/api.js";
 import {
   ApiError,
-  type RouteCategory,
   type RouteDetail,
   type RouteListItem
 } from "../lib/api.js";
 import { NodesList } from "./NodesList.js";
-
-// 分类的中文展示名。key 和后端 RouteCategory 枚举一一对应。
-const CATEGORY_LABELS: Record<RouteCategory, string> = {
-  frontend: "前端",
-  backend: "后端",
-  english: "英语",
-  network: "网络",
-  other: "其他"
-};
 
 export function RoutesPanel({
   routes,
@@ -29,7 +19,6 @@ export function RoutesPanel({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RouteDetail | null>(null);
   const [newName, setNewName] = useState("");
-  const [newCategory, setNewCategory] = useState<RouteCategory>("backend");
   const [error, setError] = useState<string | null>(null);
 
   // 拉取展开路线的详情。用 useCallback 便于在子组件变更后复用。
@@ -56,7 +45,8 @@ export function RoutesPanel({
     if (!trimmed) return;
     setError(null);
     try {
-      await api.createRoute({ name: trimmed, category: newCategory });
+      // 路线名用户自定义，不再选分类。
+      await api.createRoute({ name: trimmed });
       setNewName("");
       onChanged();
     } catch (err) {
@@ -108,8 +98,8 @@ export function RoutesPanel({
                   <div>
                     <h3 className="font-medium">{route.name}</h3>
                     <p className="text-sm text-black/55">
-                      {CATEGORY_LABELS[route.category]} · {route.completedNodes}/
-                      {route.totalNodes} 完成
+                      {route.completedNodes}/{route.totalNodes} 完成 · ❤️
+                      {route.likeCount}
                     </p>
                   </div>
                 </button>
@@ -149,27 +139,16 @@ export function RoutesPanel({
         )}
       </div>
 
-      {/* 新建路线 */}
+      {/* 新建路线：只填名称 */}
       <div className="mt-4 flex gap-2">
         <input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleCreate()}
           maxLength={30}
-          placeholder="新路线名称"
+          placeholder="新路线名称，例如：后端全栈"
           className="flex-1 rounded-md border border-black/15 px-3 py-1.5 text-sm outline-none focus:border-meadow"
         />
-        <select
-          value={newCategory}
-          onChange={(e) => setNewCategory(e.target.value as RouteCategory)}
-          className="rounded-md border border-black/15 px-2 py-1.5 text-sm outline-none focus:border-meadow"
-        >
-          {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
         <button
           type="button"
           onClick={handleCreate}

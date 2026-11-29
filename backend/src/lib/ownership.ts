@@ -53,3 +53,17 @@ export async function assertNodeInRoute(nodeId: string, routeId: string) {
   }
   return node;
 }
+
+// 断言推荐资源属于当前用户，通过则返回该资源。写操作（改/删）用它。
+export async function assertResourceOwner(userId: string, resourceId: string) {
+  const resource = await prisma.resource.findUnique({
+    where: { id: resourceId }
+  });
+  if (!resource) {
+    throw notFound("资源不存在", "resource_not_found");
+  }
+  if (resource.userId !== userId) {
+    throw forbidden("无权操作该资源", "resource_forbidden");
+  }
+  return resource;
+}

@@ -2,7 +2,9 @@ import { Activity, UserCog } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "./auth/AuthContext.js";
 import { AuthModal } from "./components/AuthModal.js";
+import { DashboardCard } from "./components/DashboardCard.js";
 import { GoalsCard } from "./components/GoalsCard.js";
+import { HotBoard } from "./components/HotBoard.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { RoutesPanel } from "./components/RoutesPanel.js";
 import { StudyRoom } from "./components/StudyRoom.js";
@@ -14,8 +16,8 @@ type HealthState =
   | { status: "online"; service: string }
   | { status: "offline" };
 
-// 主视图两个 Tab：我的路线 / 自习室。
-type Tab = "mine" | "room";
+// 主视图 Tab：我的路线 / 自习室 / 热门榜。
+type Tab = "mine" | "room" | "hot";
 
 export function App() {
   const { user, loading } = useAuth();
@@ -111,14 +113,17 @@ export function App() {
           </div>
         ) : (
           <>
-            {/* Tab 切换栏：我的路线 / 自习室
-                inline-flex 让两个按钮并排 | gap-1 间距 | rounded-md bg-black/5 p-1 做成“胶囊分段控件”外框 */}
+            {/* Tab 切换栏：我的路线 / 自习室 / 热门榜
+                inline-flex 让按钮并排 | gap-1 间距 | rounded-md bg-black/5 p-1 做成“胶囊分段控件”外框 */}
             <div className="inline-flex gap-1 rounded-md bg-black/5 p-1">
               <TabButton active={tab === "mine"} onClick={() => setTab("mine")}>
                 我的路线
               </TabButton>
               <TabButton active={tab === "room"} onClick={() => setTab("room")}>
                 自习室
+              </TabButton>
+              <TabButton active={tab === "hot"} onClick={() => setTab("hot")}>
+                热门榜
               </TabButton>
             </div>
 
@@ -128,11 +133,14 @@ export function App() {
               <section className="grid gap-4 md:grid-cols-[1.6fr_1fr]">
                 <RoutesPanel routes={routes} onChanged={reload} />
                 <aside className="grid content-start gap-4">
+                  <DashboardCard />
                   <GoalsCard goals={goals} onChanged={reload} />
                 </aside>
               </section>
-            ) : (
+            ) : tab === "room" ? (
               <StudyRoom currentUserId={user.id} />
+            ) : (
+              <HotBoard currentUserId={user.id} />
             )}
           </>
         )}

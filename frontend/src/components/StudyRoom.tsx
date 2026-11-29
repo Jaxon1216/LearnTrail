@@ -85,6 +85,7 @@ export function StudyRoom({ currentUserId }: { currentUserId: string }) {
       {viewingId && (
         <UserSpaceModal
           userId={viewingId}
+          currentUserId={currentUserId}
           onClose={() => setViewingId(null)}
         />
       )}
